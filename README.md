@@ -1,2 +1,9 @@
-# pantone-box
-Pantone Solid colors on an interactive packaging box
+# Pantone на коробке
+
+Интерактивная примерка оттенков Pantone Solid C и U на коробке с заданными размерами, вращением и открыванием.
+
+Приложение состоит из статических HTML и JavaScript файлов. Для локального запуска выполните `python3 -m http.server 8000` и откройте http://localhost:8000.
+
+Экранные цвета собраны из справочников Paleton, PantoneConverter и Xpresa Labels. Источник выбранного оттенка указан в интерфейсе. Для согласования печати нужна физическая цветопроба.
+
+Manrope распространяется по лицензии SIL Open Font License, см. manrope-OFL.txt.

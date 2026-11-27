@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<title>Проба бумаги — Pantone на коробке</title>
+<meta name="description" content="Примерка оттенков Pantone на глянцевой коробке с заданными размерами.">
+<style>
+@font-face{font-family:Manrope;src:url("manrope.ttf") format("truetype");font-weight:400 800;font-display:swap}
+:root{font-family:Manrope,system-ui,sans-serif;color:#181818;background:#fff;--line:#e8e6e2;--muted:#696762;--neutral:#f7f6f4;--accent:#513f36}
+*{box-sizing:border-box}
+body{margin:0}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid #755949;outline-offset:2px}
+[hidden]{display:none!important}
+main{width:min(940px,100% - 36px);margin:0 auto;padding:clamp(21px,4vw,50px) 0 25px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(28px,5vw,46px);line-height:1.1;font-weight:800;letter-spacing:-.065em;margin-bottom:16px}
+.workbench{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(300px,1fr);gap:16px;align-items:start}
+.settings{grid-column:2;grid-row:1;display:grid;gap:15px;border:1px solid var(--line);border-radius:17px;padding:15px}
+.preview{grid-column:1;grid-row:1;border:1px solid var(--line);border-radius:17px;overflow:hidden;min-width:0;display:grid}
+.stage{position:relative;display:grid;place-items:center;height:clamp(230px,32vw,355px);background:radial-gradient(ellipse at 25% 5%,#fff 5%,#fcfcfb 50%,#f1efeb 100%);overflow:hidden}
+.stage[data-light=lamp]{background:radial-gradient(ellipse at 20% 8%,#fffdf7 3%,#faf6ee 53%,#eae1d3 100%)}
+.stage svg{width:95%;height:100%;display:block}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+.stage canvas:active{cursor:grabbing}
+.stage-tools{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;background:#fff;border-top:1px solid var(--line)}
+.stage-tools span,.import-status{font-size:11px;color:var(--muted)}
+.small-button{border:1px solid var(--line);border-radius:7px;min-height:36px;padding:4px 9px;font-size:12px;background:#fff;font-weight:750}
+.small-button[aria-expanded=true]{background:var(--neutral)}
+.results{max-height:140px;overflow:auto}
+.color-actions{display:flex;align-items:center;flex-wrap:wrap;gap:7px 10px;margin-top:7px}
+.color-actions a{font-size:12px;color:var(--muted);text-underline-offset:3px}
+.import-status{flex-basis:100%;margin:0}
+.library-options{margin-top:7px}
+@media(max-width:680px){.stage{min-height:218px}}
+.caption{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-top:1px solid var(--line)}
+.caption strong{display:block;font-size:14px}
+.caption p{font-size:12px;color:var(--muted);margin-top:2px}
+.source{color:var(--muted);font-size:11px;text-decoration-thickness:1px;text-underline-offset:3px;white-space:nowrap}
+h2,label.search-label{font-size:13px;font-weight:800;display:block;margin-bottom:7px}
+.search{width:100%;height:43px;padding:0 11px;border-radius:8px;border:1px solid #dcd9d4;font-size:16px;background:#fff}
+.results{display:grid;gap:5px;margin:7px 0 0}
+.result{display:grid;grid-template-columns:22px 1fr;gap:8px;width:100%;min-height:39px;align-items:center;text-align:left;border:1px solid transparent;border-radius:8px;background:#fff;padding:5px 8px;font-size:12px}
+.result[aria-pressed=true]{background:#f7f5f2;border-color:#eeeae5}
+.result:hover{background:#f7f5f2}
+.result-chip{width:17px;height:17px;border-radius:50%;border:1px solid #19140e22}
+.result strong{font-weight:800}
+.result .code,.hint{color:var(--muted);font-size:11px}
+.hint{line-height:1.45;margin-top:7px}
+fieldset{min-width:0;border:0;padding:0;margin:0}
+legend{padding:0;font-weight:800;font-size:13px;margin-bottom:7px}
+.options{display:grid;grid-template-columns:1fr 1fr;padding:3px;border-radius:9px;background:var(--neutral);gap:3px}
+.options button{border:1px solid transparent;background:transparent;border-radius:6px;min-height:36px;padding:4px 5px;font-size:12px;font-weight:700}
+.options button[aria-pressed=true]{background:#fff;border-color:var(--line);box-shadow:0 1px 2px #20150a0b}
+.measurements{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:9px}
+.measurements label{font-size:11px;color:var(--muted)}
+.measurements input{display:block;width:100%;height:40px;padding:0 7px;margin-top:3px;border:1px solid var(--line);border-radius:7px;background:#fff;font-size:16px;font-variant-numeric:tabular-nums}
+.measurements input:disabled{color:#595752;background:var(--neutral);opacity:1}
+.measurements input[aria-invalid=true]{border-color:#9a342f}
+.empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--muted);padding:20px;font-size:13px}
+@media(max-width:680px){
+  main{width:min(100% - 26px,440px);padding-top:18px}
+  h1{margin-bottom:12px}
+  .workbench{display:flex;flex-direction:column;gap:9px}
+  .settings{display:contents}
+  .colors,.box-settings,.preview,.light-settings,.construction-settings{width:100%}
+  .colors{order:0}
+  .preview{order:1}
+  .box-settings{order:2}
+  .construction-settings{order:3}
+  .light-settings{order:4}
+  .stage{height:clamp(188px,54vw,254px)}
+  .caption{padding:8px 11px}
+  .colors,.box-settings,.light-settings,.construction-settings{padding:8px 9px;border:1px solid var(--line);border-radius:12px}
+  .result{min-height:35px}
+}
+</style>
+</head>
+<body>
+<main>
+<h1>Pantone на коробке</h1>
+<div class="workbench">
+<div class="settings">
+<section class="colors" aria-label="Поиск Pantone">
+<label class="search-label" for="search">Цвет Pantone</label>
+<input class="search" id="search" type="search" placeholder="Номер или название, например 186 C" autocomplete="off" spellcheck="false" maxlength="60" aria-describedby="scope">
+<div class="options library-options" aria-label="Библиотека Solid">
+<button type="button" data-library="C" aria-pressed="true">Coated · C</button>
+<button type="button" data-library="U" aria-pressed="false">Uncoated · U</button>
+</div>
+<div class="results" id="results" aria-label="Доступные цвета" hidden></div>
+<p class="hint" id="scope" aria-live="polite"></p>
+<div class="color-actions">
+  <button class="small-button" type="button" id="importButton">Импорт Solid</button>
+  <input type="file" id="importFiles" accept=".ase,.csv" multiple hidden>
+  <a href="https://www.paleton.net/brand/24-pantone/9-formula-guide-coated/" id="colorSource" target="_blank" rel="noopener">Источник цветов</a>
+  <p class="import-status" id="importStatus" role="status" hidden></p>
+</div>
+</section>
+<fieldset class="box-settings">
+<legend>Форма и размеры, мм</legend>
+<div class="options" aria-label="Форма коробки">
+<button type="button" data-shape="square" aria-pressed="true">Квадратная</button>
+<button type="button" data-shape="rectangle" aria-pressed="false">Прямоугольная</button>
+</div>
+<div class="measurements">
+<label>Ширина <input id="width" type="number" inputmode="numeric" min="1" max="9999" step="1" value="78"></label>
+<label>Длина <input id="length" type="number" inputmode="numeric" min="1" max="9999" step="1" value="78" disabled></label>
+<label>Высота <input id="height" type="number" inputmode="numeric" min="1" max="9999" step="1" value="21"></label>
+</div>
+<p class="hint" id="sizeError" role="status" hidden>Введи целые размеры от 1 до 9999 мм.</p>
+</fieldset>
+<fieldset class="construction-settings">
+<legend>Как открывается</legend>
+<div class="options">
+<button type="button" data-construction="flap" aria-pressed="true">Клапан с язычком</button>
+<button type="button" data-construction="lid" aria-pressed="false">Съёмная крышка</button>
+</div>
+</fieldset>
+<fieldset class="light-settings">
+<legend>Освещение</legend>
+<div class="options">
+<button type="button" data-source="window" aria-pressed="true">Дневной свет</button>
+<button type="button" data-source="lamp" aria-pressed="false">Тёплая лампа</button>
+</div>
+</fieldset>
+</div>
+<section class="preview" aria-label="Глянцевая коробка">
+<div class="stage" id="stage" data-light="window" tabindex="0" aria-label="3D-просмотр коробки. Для поворота используй стрелки.">
+<svg id="box" viewBox="0 0 520 350" role="img" aria-label="Глянцевая коробка">
+<defs>
+<filter id="contact"><feGaussianBlur stdDeviation="4"/></filter>
+<filter id="cast"><feGaussianBlur stdDeviation="15"/></filter>
+<linearGradient id="topShade" x1="0%" y1="0%" x2="100%" y2="100%"><stop stop-color="#fff" stop-opacity=".14"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<linearGradient id="sideShade" x1="0%" y1="0%" x2="0%" y2="100%"><stop stop-color="#2b2019" stop-opacity="0"/><stop offset="1" stop-color="#2b2019" stop-opacity=".14"/></linearGradient>
+<clipPath id="silhouette"><polygon id="outline"/></clipPath>
+<pattern id="paperGrain" width="96" height="96" patternUnits="userSpaceOnUse"><image href="grain.png" width="96" height="96"/></pattern>
+</defs>
+<polygon id="shadow" fill="#46392c" opacity=".19" filter="url(#cast)"/>
+<polygon id="contactShadow" fill="#3a2d22" opacity=".19" filter="url(#contact)"/>
+<polygon id="top"/>
+<polygon id="front"/>
+<polygon id="right"/>
+<polygon id="topLight" fill="url(#topShade)"/>
+<polygon id="frontLight" fill="url(#sideShade)"/>
+<polygon id="rightLight" fill="url(#sideShade)"/>
+<rect width="520" height="350" clip-path="url(#silhouette)" fill="url(#paperGrain)" opacity=".25" style="mix-blend-mode:soft-light"/>
+<polyline id="fold" fill="none" stroke="#fff" stroke-opacity=".26" stroke-width=".75" stroke-linejoin="round"/>
+</svg>
+
+</div>
+<div class="stage-tools"><span id="stageHint">Поверни коробку пальцем или мышью</span><button type="button" class="small-button" id="toggleOpen" aria-expanded="false" aria-controls="stage">Открыть</button></div>
+<div class="caption"><div><strong id="colorTitle"></strong><p id="boxTitle"></p></div></div>
+</section>
+</div>
+</main>
+<script type="module">
+import { createEntry, readSolidFiles } from './solid-library.js';
+import { createBoxPreview } from './box-3d.js';
+import { solidColors } from './solid-colors.js';
+
+const byId = id => document.getElementById(id);
+const search = byId('search');
+const scope = byId('scope');
+const stage = byId('stage');
+const results = byId('results');
+const sizeInputs = ['width', 'length', 'height'].map(byId);
+const importFiles = byId('importFiles');
+const importStatus = byId('importStatus');
+const storageKey = 'solid-catalog-v1';
+const normalize = text => text.toLowerCase()
+  .replace(/pantone|пантон|[\s.–—-]+/g, '')
+  .replace(/grey/g, 'gray').replace(/rhodred/g, 'rhodaminered')
+  .replace(/с$/, 'c').replace(/у$/, 'u');
+const sources = {
+  C: ['Paleton', 'https://www.paleton.net/brand/24-pantone/9-formula-guide-coated/'],
+  U: ['Paleton', 'https://www.paleton.net/brand/24-pantone/19-formula-guide-uncoated/'],
+  pastelsC: ['Paleton', 'https://www.paleton.net/brand/24-pantone/10-pastels-neons-coated/'],
+  pastelsU: ['Paleton', 'https://www.paleton.net/brand/24-pantone/21-pastels-neons-uncoated/'],
+  metalsC: ['Paleton', 'https://www.paleton.net/brand/24-pantone/13-metallics-coated/'],
+  metalsU: ['Xpresa Labels', 'https://xpresalabels.com/wp-content/uploads/2026/05/PantoneCodes.pdf'],
+  '2026': ['PantoneConverter', 'https://pantoneconverter.com/new-pantone-colors-2026/']
+};
+const colors = new Map(solidColors.map(([code, hex, source = code.slice(-1)]) => {
+  const rgb = hex.match(/../g).map(channel => parseInt(channel, 16));
+  return [normalize(code), { code, rgb, source }];
+}));
+const storedColors = new Map();
+const libraryButtons = [...document.querySelectorAll('[data-library]')];
+const constructionButtons = [...document.querySelectorAll('[data-construction]')];
+let selected = null;
+let activeLibrary = 'C';
+let construction = 'flap';
+let isOpen = false;
+let shape = 'square';
+let previousRectangleLength = 110;
+let dimensions = [78, 78, 21];
+let draw3D;
+try {
+  draw3D = createBoxPreview(stage);
+  byId('box').hidden = true;
+  byId('box').setAttribute('hidden', '');
+} catch {
+  byId('toggleOpen').disabled = true;
+  for (const button of constructionButtons) button.disabled = true;
+  byId('stageHint').textContent = 'Интерактивное 3D недоступно в этом браузере';
+}
+
+try {
+  for (const raw of JSON.parse(localStorage.getItem(storageKey) ?? '[]')) {
+    const entry = createEntry(raw.code, raw.rgb);
+    if (entry) {
+      const key = normalize(entry.code);
+      storedColors.set(key, entry);
+      colors.set(key, entry);
+    }
+  }
+} catch {
+  // Palette import remains available if browser storage is disabled.
+}
+
+function setLibrary(library) {
+  activeLibrary = library;
+  for (const button of libraryButtons) button.setAttribute('aria-pressed', String(button.dataset.library === library));
+}
+function refreshSearch() {
+  const raw = search.value.trim();
+  const query = normalize(raw);
+  const exact = colors.get(query);
+  const suffix = raw.match(/(?:\d|\s)([CUСУ])$/i)?.[1];
+  if (exact || suffix) setLibrary(exact?.code.slice(-1) ?? normalize(suffix).toUpperCase());
+  const entries = [...colors.entries()].filter(([, entry]) => entry.code.endsWith(activeLibrary));
+  const matches = query ? entries.filter(([key]) => key.includes(query)) : entries;
+  selected = exact ?? colors.get(query + activeLibrary.toLowerCase()) ?? (query && matches.length === 1 ? matches[0][1] : null);
+  if (!query && !selected) selected = colors.get('476' + activeLibrary.toLowerCase()) ?? entries[0]?.[1] ?? null;
+  const visible = [...matches].sort(([a, colorA], [b, colorB]) =>
+    Number(colorB === selected) - Number(colorA === selected) ||
+    Number(b.startsWith(query)) - Number(a.startsWith(query))
+  ).slice(0, 12);
+  results.replaceChildren();
+  results.hidden = !visible.length;
+  for (const [, color] of visible) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'result';
+    button.setAttribute('aria-pressed', String(color === selected));
+    const chip = document.createElement('span');
+    chip.className = 'result-chip';
+    chip.style.backgroundColor = 'rgb(' + color.rgb.join(',') + ')';
+    const code = document.createElement('strong');
+    code.textContent = color.code;
+    button.append(chip, code);
+    button.addEventListener('click', () => {
+      search.value = color.code;
+      refreshSearch();
+    });
+    results.append(button);
+  }
+  scope.textContent = query && !matches.length
+    ? 'В справочнике нет этого номера.'
+    : entries.length.toLocaleString('ru') + ' оттенков ' + activeLibrary + ' · экранная имитация';
+  const link = byId('colorSource');
+  if (query && !matches.length) {
+    const url = new URL('https://www.pantone.com/color-finder');
+    url.searchParams.set('q', raw);
+    link.href = url.href;
+    link.textContent = 'Проверить в Pantone Color Finder';
+  } else {
+    const [source, href] = sources[selected?.source ?? activeLibrary];
+    link.href = href;
+    link.textContent = selected?.source ? 'Источник · ' + source : 'Справочник · ' + source;
+  }
+  drawBox();
+}
+for (const button of libraryButtons) button.addEventListener('click', () => {
+  if (activeLibrary === button.dataset.library) return;
+  const currentCode = colors.get(normalize(search.value))?.code ?? search.value;
+  search.value = currentCode.replace(/(?<=\d|\s)[CUСУ]$/i, '').trim();
+  setLibrary(button.dataset.library);
+  refreshSearch();
+});
+byId('importButton').addEventListener('click', () => importFiles.click());
+importFiles.addEventListener('change', async () => {
+  const files = [...importFiles.files];
+  if (!files.length) return;
+  importFiles.value = '';
+  byId('importButton').disabled = true;
+  importStatus.hidden = false;
+  try {
+    const entries = await readSolidFiles(files);
+    for (const entry of entries) {
+      const key = normalize(entry.code);
+      storedColors.set(key, entry);
+      colors.set(key, entry);
+    }
+    let stored = true;
+    try {
+      localStorage.setItem(storageKey, JSON.stringify([...storedColors.values()]));
+    } catch {
+      stored = false;
+    }
+    if (![...colors.values()].some(entry => entry.code.endsWith(activeLibrary))) setLibrary(entries[0].code.slice(-1));
+    search.value = '';
+    importStatus.textContent = stored ? 'Палитра сохранена в этом браузере.' : 'Палитра доступна до перезагрузки страницы.';
+    refreshSearch();
+  } catch {
+    importStatus.textContent = 'Выбери ASE с RGB или Lab либо CSV в формате «код, HEX».';
+  } finally {
+    byId('importButton').disabled = false;
+  }
+});
+byId('toggleOpen').addEventListener('click', event => {
+  isOpen = !isOpen;
+  event.currentTarget.setAttribute('aria-expanded', String(isOpen));
+  event.currentTarget.textContent = isOpen ? 'Закрыть' : 'Открыть';
+  drawBox();
+});
+for (const button of constructionButtons) button.addEventListener('click', () => {
+  construction = button.dataset.construction;
+  for (const item of constructionButtons) item.setAttribute('aria-pressed', String(item === button));
+  drawBox();
+});
+
+function setPoints(id, points) {
+  byId(id).setAttribute('points', points.map(pair => pair.join(',')).join(' '));
+}
+function shade(rgb, intensity, warmth) {
+  return 'rgb(' + rgb.map((channel, i) => Math.min(255, Math.round(channel * intensity * warmth[i]))).join(',') + ')';
+}
+function drawBox() {
+  const [width, length, height] = dimensions;
+  const lamp = stage.dataset.light === 'lamp';
+  const warmth = lamp ? [1.04, 1.005, .927] : [1, 1, 1];
+  const rgb = selected?.rgb ?? [183, 172, 162];
+  byId('colorTitle').textContent = selected ? 'PANTONE ' + selected.code : 'Образец коробки';
+  byId('boxTitle').textContent = dimensions.join(' × ') + ' мм · глянец';
+  if (draw3D) {
+    draw3D(dimensions, construction, isOpen, lamp, rgb);
+    return;
+  }
+
+  const project = (x, y, z = 0) => [.86 * x - .6 * y, .36 * x + .49 * y + z];
+  const a = project(0, 0), b = project(width, 0), c = project(width, length), d = project(0, length);
+  const bp = project(width, 0, height), cp = project(width, length, height), dp = project(0, length, height);
+  const scale = Math.min(345 / (.86 * width + .6 * length), 224 / (.36 * width + .49 * length + height));
+  const offsetX = 260 - scale * (.86 * width - .6 * length) / 2;
+  const offsetY = 164 - scale * (.36 * width + .49 * length + height) / 2;
+  const place = (points, dx = 0, dy = 0) => points.map(([x, y]) => [scale * x + offsetX + dx, scale * y + offsetY + dy]);
+  const bottom = [project(0, 0, height), bp, cp, dp];
+  setPoints('shadow', place(bottom, lamp ? 26 : 15, lamp ? 22 : 13));
+  setPoints('contactShadow', place(bottom, 2, 3));
+  setPoints('outline', place([a, b, bp, cp, dp, d]));
+  setPoints('top', place([a, b, c, d]));
+  setPoints('front', place([d, c, cp, dp]));
+  setPoints('right', place([b, c, cp, bp]));
+  setPoints('topLight', place([a, b, c, d]));
+  setPoints('frontLight', place([d, c, cp, dp]));
+  setPoints('rightLight', place([b, c, cp, bp]));
+  setPoints('fold', place([d, c, b]));
+  byId('top').setAttribute('fill', shade(rgb, .99, warmth));
+  byId('front').setAttribute('fill', shade(rgb, .88, warmth));
+  byId('right').setAttribute('fill', shade(rgb, .76, warmth));
+}
+function readDimensions() {
+  const [width, length, height] = sizeInputs;
+  if (shape === 'square') length.value = width.value;
+  const valid = sizeInputs.map(field => {
+    const usable = field.value !== '' && field.validity.valid;
+    field.setAttribute('aria-invalid', String(!usable));
+    return usable;
+  }).every(Boolean);
+  byId('sizeError').hidden = valid;
+  if (!valid) return;
+  dimensions = [width, length, height].map(field => field.valueAsNumber);
+  if (shape === 'rectangle') previousRectangleLength = dimensions[1];
+  drawBox();
+}
+const shapeButtons = [...document.querySelectorAll('[data-shape]')];
+for (const button of shapeButtons) button.addEventListener('click', () => {
+  if (shape === button.dataset.shape) return;
+  shape = button.dataset.shape;
+  const length = byId('length');
+  length.disabled = shape === 'square';
+  if (!length.disabled) length.value = previousRectangleLength;
+  for (const item of shapeButtons) item.setAttribute('aria-pressed', String(item === button));
+  readDimensions();
+});
+const lightButtons = [...document.querySelectorAll('[data-source]')];
+for (const button of lightButtons) button.addEventListener('click', () => {
+  stage.dataset.light = button.dataset.source;
+  for (const item of lightButtons) item.setAttribute('aria-pressed', String(item === button));
+  drawBox();
+});
+search.addEventListener('input', refreshSearch);
+for (const field of sizeInputs) field.addEventListener('input', readDimensions);
+refreshSearch();
+</script>
+</body>
+</html>
