@@ -201,6 +201,7 @@ export function createBoxPreview(host) {
       if (art && pixels.length === 4) {
         let origin, across, down;
         if (artFace === 'top') [origin,across,down] = [pixels[0],pixels[3],pixels[1]];
+        else if (artFace === 'right' || artFace === 'back') [origin,across,down] = [pixels[2],pixels[1],pixels[3]];
         else [origin,across,down] = [pixels[3],pixels[2],pixels[0]];
         const faceWidth = artFace === 'left' || artFace === 'right' ? depth : width;
         const faceHeight = artFace === 'top' ? depth : height;
