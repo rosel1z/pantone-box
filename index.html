@@ -83,6 +83,16 @@ header{display:flex;flex-direction:column;gap:9px;margin-bottom:18px}.brand{disp
 .art-settings select{width:100%;font:inherit;border:1px solid var(--line);border-radius:7px;padding:8px;background:#fff;font-size:13px;margin:4px 0 8px}.art-actions{display:flex;gap:7px}.art-scale{display:grid;grid-template-columns:1fr auto;align-items:center;font-size:11px;margin-top:10px;gap:7px}.art-scale input{grid-row:2;grid-column:1 / -1;width:100%;accent-color:#513f36}
 @media(min-width:681px){.preview{position:sticky;top:20px}.stage{height:420px}}
 @media(max-width:680px){header{margin-bottom:13px}.art-settings{order:3;width:100%;padding:8px 9px;border:1px solid var(--line);border-radius:12px}.stage{height:290px}.results{max-height:106px}}
+
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.palette-tabs{margin-bottom:7px}.library-options{margin-bottom:9px}
+.pagination{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;font-size:12px}.pagination button:disabled{opacity:.42;cursor:default}
+.pantone-wheel{position:relative;width:min(100%,244px);aspect-ratio:1;margin:14px auto}
+.pantone-wheel button{position:absolute;left:var(--x);top:var(--y);transform:translate(-50%,-50%);width:36px;height:36px;border-radius:50%;border:1px solid #0002;background:var(--swatch);padding:0}
+.pantone-wheel button[aria-pressed=true]{outline:2px solid #24201d;outline-offset:2px}
+.wheel-near h2{margin-bottom:6px}.near-colors,.results{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.near-colors .result,.results .result{grid-template-columns:16px minmax(0,1fr);padding:4px;gap:4px}.result-chip{width:14px;height:14px}
+.results{max-height:none;overflow:visible}
 </style>
 </head>
 <body>
@@ -91,15 +101,32 @@ header{display:flex;flex-direction:column;gap:9px;margin-bottom:18px}.brand{disp
 <div class="workbench">
 <div class="settings">
 <section class="colors" aria-label="Цвет упаковки">
-<label class="search-label" for="search">Цвет упаковки</label>
-<input class="search" id="search" type="search" placeholder="Номер или название, например 186 C" autocomplete="off" spellcheck="false" maxlength="60" aria-describedby="scope">
+<div class="options palette-tabs" aria-label="Подбор Pantone">
+<button type="button" data-palette="catalog" aria-pressed="true" aria-controls="catalogPanel">Каталог Pantone</button>
+<button type="button" data-palette="wheel" aria-pressed="false" aria-controls="wheelPanel">Цветовой круг</button>
+</div>
 <div class="options library-options" aria-label="Библиотека Solid">
 <button type="button" data-library="C" aria-pressed="true">Coated · C</button>
 <button type="button" data-library="U" aria-pressed="false">Uncoated · U</button>
 </div>
+<div id="catalogPanel">
+<label class="search-label sr-only" for="search">Цвет упаковки</label>
+<input class="search" id="search" type="search" placeholder="Номер или название, например 186 C" autocomplete="off" spellcheck="false" maxlength="60" aria-describedby="scope">
 <div class="families" id="families" aria-label="Категории цветов"></div>
 <div class="results" id="results" aria-label="Доступные цвета" hidden></div>
-<button class="small-button" type="button" id="moreColors" hidden>Ещё оттенки</button>
+<div class="pagination" id="pagination" hidden>
+<button class="small-button" id="prevColors" type="button">Назад</button>
+<span id="pageNumber" aria-live="polite"></span>
+<button class="small-button" id="nextColors" type="button">Дальше</button>
+</div>
+</div>
+<div id="wheelPanel" hidden>
+<div id="pantoneWheel" class="pantone-wheel" aria-label="Цветовой круг Pantone"></div>
+<div class="wheel-near">
+<h2>Ближайшие Pantone</h2>
+<div id="nearColors" class="near-colors"></div>
+</div>
+</div>
 <p class="hint" id="scope" aria-live="polite"></p>
 <div class="color-actions">
   <button class="small-button" type="button" id="importButton" hidden>Импорт Solid</button>
@@ -142,5 +169,5 @@ header{display:flex;flex-direction:column;gap:9px;margin-bottom:18px}.brand{disp
 </section>
 </div>
 </main>
-<script type="module" src="./app.js?v=halo-studio-2"></script>
+<script type="module" src="./app.js?v=pantone-wheel-2"></script>
 </body></html>

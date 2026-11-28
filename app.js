@@ -1,6 +1,6 @@
 
 import { createEntry, readSolidFiles } from './solid-library.js';
-import { createBoxPreview } from './box-3d.js?v=halo-studio-2';
+import { createBoxPreview } from './box-3d.js?v=pantone-wheel-2';
 import { families, colorFamily } from './color-family.js';
 import { solidColors } from './solid-colors.js';
 
@@ -35,7 +35,10 @@ const libraryButtons = [...document.querySelectorAll('[data-library]')];
 
 let selected = null;
 let family = 'all';
-let visibleCount = 24;
+const pageSize = 12;
+let page = 0;
+let mode = 'catalog';
+let wheelSlot = 0;
 const artwork = {};
 let artVersion = 0;
 let activeLibrary = 'C';
@@ -71,65 +74,151 @@ function setLibrary(library) {
   activeLibrary = library;
   for (const button of libraryButtons) button.setAttribute('aria-pressed', String(button.dataset.library === library));
 }
-function refreshSearch() {
+function selectColor(color) {
+  selected = color;
+  for (const button of document.querySelectorAll('button[data-color]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.color === color.code));
+  }
+  const [source, href] = sources[color.source ?? activeLibrary];
+  byId('colorSource').href = href;
+  byId('colorSource').textContent = 'Источник · ' + source;
+  drawBox();
+}
+
+function swatchButton(color) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'result';
+  button.dataset.color = color.code;
+  const chip = document.createElement('span');
+  chip.className = 'result-chip';
+  chip.style.backgroundColor = 'rgb(' + color.rgb.join(',') + ')';
+  const code = document.createElement('strong');
+  code.textContent = color.code;
+  button.append(chip, code);
+  button.addEventListener('click', () => selectColor(color));
+  return button;
+}
+
+function refreshSearch({ applySearch = false, resetScroll = false } = {}) {
   const raw = search.value.trim();
   const query = normalize(raw);
   const exact = colors.get(query);
   const suffix = raw.match(/(?:\d|\s)([CUСУ])$/i)?.[1];
   if (exact || suffix) setLibrary(exact?.code.slice(-1) ?? normalize(suffix).toUpperCase());
   const entries = [...colors.entries()].filter(([, entry]) => entry.code.endsWith(activeLibrary));
-  const filtered = family === 'all' ? entries : entries.filter(([, color]) => colorFamily(color.rgb) === family);
-  const matches = query ? filtered.filter(([key]) => key.includes(query)) : filtered;
   const exactMatch = exact ?? colors.get(query + activeLibrary.toLowerCase());
-  selected = matches.some(([,color]) => color === exactMatch) ? exactMatch : (matches.length === 1 ? matches[0][1] : null);
-  if (!query && !selected) selected = (family === 'all' ? colors.get('476' + activeLibrary.toLowerCase()) : null) ?? matches[0]?.[1] ?? null;
-  const visible = [...matches].sort(([a, colorA], [b, colorB]) =>
-    Number(colorB === selected) - Number(colorA === selected) ||
-    Number(b.startsWith(query)) - Number(a.startsWith(query))
-  ).slice(0, visibleCount);
-  results.replaceChildren();
-  results.hidden = !visible.length;
-  for (const [, color] of visible) {
+  const matches = entries.filter(([key, color]) =>
+    (family === 'all' || color === exactMatch || colorFamily(color.rgb) === family) && (!query || key.includes(query)));
+  if (query) matches.sort(([a, colorA], [b, colorB]) =>
+    Number(colorB === exactMatch) - Number(colorA === exactMatch) || Number(b.startsWith(query)) - Number(a.startsWith(query)));
+  const pages = Math.max(1, Math.ceil(matches.length / pageSize));
+  page = Math.min(page, pages - 1);
+  results.replaceChildren(...matches.slice(page * pageSize, (page + 1) * pageSize).map(([, color]) => swatchButton(color)));
+  results.hidden = !matches.length;
+  if (resetScroll) results.scrollTop = 0;
+  byId('pagination').hidden = pages <= 1;
+  byId('pageNumber').textContent = (page + 1) + ' / ' + pages;
+  byId('prevColors').disabled = page === 0;
+  byId('nextColors').disabled = page + 1 === pages;
+  scope.textContent = matches.length ? matches.length.toLocaleString('ru') + ' оттенков ' + activeLibrary + ' · экранная имитация' : 'Подходящих оттенков нет.';
+
+  const replacement = (applySearch && (exactMatch ?? (matches.length === 1 ? matches[0][1] : null))) ||
+    (selected && colors.get(normalize(selected.code.slice(0, -1) + activeLibrary))) ||
+    entries.find(([, color]) => color.code === '476 ' + activeLibrary)?.[1] || entries[0]?.[1];
+  if (replacement) selectColor(replacement);
+}
+for (const [id, step] of [['prevColors', -1], ['nextColors', 1]]) {
+  byId(id).addEventListener('click', () => {
+    page += step;
+    refreshSearch({resetScroll: true});
+  });
+}
+
+const wheelTargets = [
+  [216,24,46],[234,77,30],[243,138,31],[245,205,28],
+  [163,196,45],[72,157,70],[0,132,100],[0,155,169],
+  [23,108,182],[52,61,154],[122,60,159],[188,46,134],
+  [99,60,42],[144,140,134],[230,225,221]
+];
+
+function perceptualColor(rgb) {
+  const [r,g,b] = rgb.map(channel => {
+    const value = channel / 255;
+    return value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4;
+  });
+  const l = Math.cbrt(.412221*r + .536333*g + .051446*b);
+  const m = Math.cbrt(.211903*r + .680700*g + .107397*b);
+  const s = Math.cbrt(.088302*r + .281719*g + .629979*b);
+  return [.210454*l + .793618*m - .004072*s, 1.977998*l - 2.428592*m + .450594*s, .025904*l + .782772*m - .808676*s];
+}
+const wheelLibrary = solidColors.map(([code, hex, source = code.slice(-1)]) => {
+  const rgb = hex.match(/../g).map(channel => parseInt(channel, 16));
+  return {code, rgb, source, lab: perceptualColor(rgb)};
+});
+
+function refreshWheel(apply = false) {
+  const palette = wheelLibrary.filter(color => color.code.endsWith(activeLibrary));
+  const nearest = (lab, count) => palette.map(color => ({
+    color, distance: color.lab.reduce((sum, channel, i) => sum + (channel - lab[i]) ** 2, 0)
+  })).sort((a, b) => a.distance - b.distance).slice(0, count).map(item => item.color);
+  const anchors = wheelTargets.map(rgb => nearest(perceptualColor(rgb), 1)[0]);
+  const holder = byId('pantoneWheel');
+  if (apply) selectColor(anchors[wheelSlot]);
+  holder.replaceChildren(...anchors.map((color, index) => {
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = 'result';
-    button.setAttribute('aria-pressed', String(color === selected));
-    const chip = document.createElement('span');
-    chip.className = 'result-chip';
-    chip.style.backgroundColor = 'rgb(' + color.rgb.join(',') + ')';
-    const code = document.createElement('strong');
-    code.textContent = color.code;
-    button.append(chip, code);
+    button.dataset.color = color.code;
+    button.title = 'Pantone ' + color.code;
+    button.setAttribute('aria-label', button.title);
+    button.setAttribute('aria-pressed', String(selected?.code === color.code));
+    const angle = index * Math.PI / 6 - Math.PI / 2;
+    button.style.setProperty('--x', (index < 12 ? 50 + 39 * Math.cos(angle) : 33 + (index - 12) * 17) + '%');
+    button.style.setProperty('--y', (index < 12 ? 50 + 39 * Math.sin(angle) : 50) + '%');
+    button.style.setProperty('--swatch', 'rgb(' + color.rgb.join(',') + ')');
     button.addEventListener('click', () => {
-      search.value = color.code;
-      refreshSearch();
+      wheelSlot = index;
+      selectColor(color);
+      showNearby(color);
     });
-    results.append(button);
+    return button;
+  }));
+  const current = palette.find(color => color.code === selected?.code) ?? anchors[wheelSlot];
+  showNearby(current);
+
+  function showNearby(color) {
+    byId('nearColors').replaceChildren(...nearest(color.lab, 9).map(swatchButton));
+    selectColor(color);
   }
-  scope.textContent = query && !matches.length
-    ? 'В справочнике нет этого номера.'
-    : matches.length.toLocaleString('ru') + ' оттенков ' + activeLibrary + ' · экранная имитация';
-  const link = byId('colorSource');
-  if (query && !matches.length) {
-    const url = new URL('https://www.pantone.com/color-finder');
-    url.searchParams.set('q', raw);
-    link.href = url.href;
-    link.textContent = 'Проверить в Pantone Color Finder';
-  } else {
-    const [source, href] = sources[selected?.source ?? activeLibrary];
-    link.href = href;
-    link.textContent = selected?.source ? 'Источник · ' + source : 'Справочник · ' + source;
-  }
-  byId('moreColors').hidden = matches.length <= visibleCount;
-  drawBox();
+  scope.textContent = 'Pantone Solid ' + activeLibrary + ' · экранная имитация';
 }
-byId('moreColors').addEventListener('click', () => { visibleCount += 48; refreshSearch(); });
+
+const tabs = [...document.querySelectorAll('[data-palette]')];
+for (const tab of tabs) tab.addEventListener('click', () => {
+  mode = tab.dataset.palette;
+  const wheel = mode === 'wheel';
+  byId('catalogPanel').hidden = wheel;
+  byId('wheelPanel').hidden = !wheel;
+  for (const item of tabs) item.setAttribute('aria-pressed', String(item === tab));
+  if (wheel) refreshWheel();
+  else {
+    search.value = '';
+    page = 0;
+    refreshSearch({resetScroll: true});
+  }
+});
 for (const button of libraryButtons) button.addEventListener('click', () => {
   if (activeLibrary === button.dataset.library) return;
-  const currentCode = colors.get(normalize(search.value))?.code ?? search.value;
-  search.value = currentCode.replace(/(?<=\d|\s)[CUСУ]$/i, '').trim();
   setLibrary(button.dataset.library);
-  refreshSearch();
+  if (mode === 'wheel') {
+    const counterpart = wheelLibrary.find(color => color.code === selected?.code.slice(0, -1) + activeLibrary);
+    if (counterpart) selectColor(counterpart);
+    refreshWheel(!counterpart);
+    return;
+  }
+  search.value = search.value.replace(/(?<=\d|\s)[CUСУ]$/i, '').trim();
+  page = 0;
+  refreshSearch({applySearch: true, resetScroll: true});
 });
 byId('importButton').addEventListener('click', () => importFiles.click());
 importFiles.addEventListener('change', async () => {
@@ -205,10 +294,10 @@ for (const [value,label] of families) {
   button.setAttribute('aria-pressed', String(value === family));
   button.addEventListener('click', () => {
     family = value;
-    visibleCount = 24;
+    page = 0;
     search.value = '';
     for (const child of byId('families').children) child.setAttribute('aria-pressed', String(child === button));
-    refreshSearch();
+    refreshSearch({resetScroll: true});
   });
   byId('families').append(button);
 }
@@ -259,6 +348,6 @@ byId('artScale').addEventListener('input', event => {
   art.scale = Number(event.target.value);
   drawBox();
 });
-search.addEventListener('input', () => { visibleCount = 24; refreshSearch(); });
+search.addEventListener('input', () => { page = 0; refreshSearch({applySearch: true, resetScroll: true}); });
 for (const field of sizeInputs) field.addEventListener('input', readDimensions);
 refreshSearch();

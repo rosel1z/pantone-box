@@ -109,9 +109,20 @@ export function createWebGLBox(host) {
     };
     const key=JSON.stringify([rgb,width,depth,height,Object.entries(art).map(([face,item])=>[face,identity(item.image),item.scale])]);
     if(key===textureKey)return;
-    textureKey=key;
+
     const sizes={top:[width,depth],front:[width,height],back:[width,height],left:[depth,height],right:[depth,height],plain:[1,1]};
     for(const [face,material] of Object.entries(outer)) {
+      const item=art[face];
+      if (!item) {
+        if (material.map) {
+          material.map.dispose();
+          material.map=null;
+          material.needsUpdate=true;
+        }
+        material.color.setRGB(...rgb.map(value=>value/255),T.SRGBColorSpace);
+        continue;
+      }
+      material.color.setHex(0xffffff);
       material.map?.dispose();
       const canvas=document.createElement('canvas');
       const dims=sizes[face];
@@ -120,8 +131,7 @@ export function createWebGLBox(host) {
       const ctx=canvas.getContext('2d');
       ctx.fillStyle='rgb('+rgb.join(',')+')';
       ctx.fillRect(0,0,canvas.width,canvas.height);
-      const item=art[face];
-      if(item) {
+      {
         const scale=Math.min(canvas.width/item.image.naturalWidth,canvas.height/item.image.naturalHeight)*item.scale/100;
         const w=item.image.naturalWidth*scale,h=item.image.naturalHeight*scale;
         ctx.drawImage(item.image,(canvas.width-w)/2,(canvas.height-h)/2,w,h);
@@ -132,6 +142,7 @@ export function createWebGLBox(host) {
       material.map=texture;
       material.needsUpdate=true;
     }
+    textureKey=key;
   }
   function render(time) {
     frame=null;
