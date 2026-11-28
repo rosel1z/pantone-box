@@ -1,6 +1,6 @@
 
 import { createEntry, readSolidFiles } from './solid-library.js';
-import { createBoxPreview } from './box-3d.js';
+import { createBoxPreview } from './box-3d.js?v=halo-studio-2';
 import { families, colorFamily } from './color-family.js';
 import { solidColors } from './solid-colors.js';
 
